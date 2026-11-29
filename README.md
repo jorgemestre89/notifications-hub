@@ -1,4 +1,4 @@
-# Sagant Notifications
+# Hub de Notificaciones
 
 Servicio REST para registrar y procesar notificaciones de forma asíncrona, con persistencia en PostgreSQL, autenticación mediante Keycloak y reintentos automáticos ante fallos de entrega.
 
@@ -20,16 +20,16 @@ Servicio REST para registrar y procesar notificaciones de forma asíncrona, con 
 
 El proyecto está dividido en tres módulos Gradle:
 
-- **shared:** modelo y componentes compartidos.
-- **api:** expone la API REST, valida las solicitudes, verifica la autenticación y registra las notificaciones.
-- **worker:** busca notificaciones pendientes y las procesa de forma asíncrona.
+- **shared-lib:** modelo y componentes compartidos.
+- **notification-api:** expone la API REST, valida las solicitudes, verifica la autenticación y registra las notificaciones.
+- **notification-worker:** busca notificaciones pendientes y las procesa de forma asíncrona.
 
 La solución utiliza PostgreSQL como mecanismo de persistencia y coordinación entre API y worker. No requiere un broker externo de mensajes.
 
 ### Flujo de procesamiento
 
 1. El consumidor obtiene un token JWT de Keycloak.
-2. Envía una solicitud `POST /api/notifications` con el token y una clave de idempotencia.
+2. Envía una solicitud `POST /notification-api/notifications` con el token y una clave de idempotencia.
 3. La API valida la solicitud y registra la notificación con estado `PENDING`.
 4. El worker reclama notificaciones pendientes utilizando bloqueos de base de datos para evitar que varios procesos reclamen simultáneamente el mismo registro.
 5. El worker selecciona el dispatcher correspondiente al canal.
@@ -78,8 +78,8 @@ Para ejecutar el proyecto localmente se necesita:
 El repositorio incluye `.env.example` con los nombres de las variables necesarias para inicializar Keycloak, PostgreSQL y PgAdmin:
 
 ```dotenv
-USER_POSTGRE_API_DB=sagant
-PWD_POSTGRE_API_DB=sagant_dev
+USER_POSTGRE_API_DB=change-me
+PWD_POSTGRE_API_DB=change-me
 
 KEYCLOAK_ADMIN_USERNAME=kcadmin
 KEYCLOAK_ADMIN_PASSWORD=change-me
@@ -118,7 +118,7 @@ Comprobar los servicios:
 
 ```powershell
 docker compose ps
-docker compose logs -f api worker
+docker compose logs -f notification-api notification-worker
 ```
 
 Docker Compose inicia PostgreSQL, la API, el worker, el servicio simulado, pgAdmin, la base de datos de Keycloak y Keycloak. 
@@ -130,15 +130,15 @@ La base de datos de la aplicación utiliza Flyway para aplicar las migraciones. 
 
 | Servicio | URL o puerto |
 |---|---|
-| API | `http://localhost:8080` |
-| Worker / Actuator | `http://localhost:8081` |
+| API | `http://localhost:8080/notification-api/api/` |
+| Worker / Actuator | `http://localhost:8081/notification-worker/worker/` |
 | Keycloak | `http://localhost:8180` |
 | pgAdmin | `http://localhost:5050` |
 | PostgreSQL de la aplicación | `localhost:5432` |
 | PostgreSQL de Keycloak | `localhost:5433` |
 | Servicio simulado | `http://localhost:8090` |
 
-Al registrar la conexión con PostgreSQL desde pgAdmin, utilizar `postgres` como host, `5432` como puerto, `sagant` como base de datos y las credenciales 
+Al registrar la conexión con PostgreSQL desde pgAdmin, utilizar `postgres` como host, `5432` como puerto, `notification_db` como base de datos y las credenciales 
 
 configuradas en el `.env` para acceder a la base de datos de PostgreSQL.
 
@@ -174,21 +174,21 @@ Acceder a `http://localhost:8180` y utilizar las credenciales administrativas de
 
 ### 7.2. Crear el realm
 
-Crear un realm con el nombre exacto `Sagant`.
+Crear un realm con el nombre exacto `Notification`.
 
 El nombre debe respetar las mayúsculas y minúsculas, ya que la API utiliza el emisor:
 
 ```text
-http://localhost:8180/realms/Sagant
+http://localhost:8180/realms/Notification
 ```
 
 ### 7.3. Crear el cliente
 
-Para obtener tokens desde Postman, crear un cliente, por ejemplo `sagant-postman` como Client ID y `Sagant Postman` como nombre, además con estas características:
+Para obtener tokens desde Postman, crear un cliente, por ejemplo `notification-postman` como Client ID y `Notification Postman` como nombre, además con estas características:
 
 - Habilitar la autenticación del cliente (*Client authentication*).
 - Habilitar *Service accounts roles*.
-- Consultar y guardar el secreto generado para el cliente (*Clients → sagant-postman → Credentials → Client secret*).
+- Consultar y guardar el secreto generado para el cliente (*Clients → notification-postman → Credentials → Client secret*).
 
 La configuración exacta de los permisos y roles debe ser compatible con las reglas de autorización configuradas en la aplicación.
 
@@ -197,7 +197,7 @@ La configuración exacta de los permisos y roles debe ser compatible con las reg
 Solicitar un token utilizando el flujo *Client Credentials*:
 
 ```http
-POST http://localhost:8180/realms/Sagant/protocol/openid-connect/token
+POST http://localhost:8180/realms/Notification/protocol/openid-connect/token
 Content-Type: application/x-www-form-urlencoded
 ```
 
@@ -205,7 +205,7 @@ Parámetros del formulario:
 
 ```text
 grant_type=client_credentials
-client_id=sagant-postman
+client_id=notification-postman
 client_secret=<secreto-del-cliente>
 ```
 
@@ -217,7 +217,7 @@ Authorization: Bearer <access_token>
 
 ### 7.5. Configuración local y Docker
 
-La API utiliza `SAGANT_SECURITY_ISSUER_URI` para validar el emisor del token y `SAGANT_SECURITY_JWK_SET_URI` para obtener las claves públicas con las que verifica la firma JWT.
+La API utiliza `NOTIFICATION_SECURITY_ISSUER_URI` para validar el emisor del token y `NOTIFICATION_SECURITY_JWK_SET_URI` para obtener las claves públicas con las que verifica la firma JWT.
 
 En Docker Compose, la API accede a las claves mediante el nombre interno `keycloak`, mientras que el emisor se configura con la URL accesible desde el entorno local.
 
@@ -233,7 +233,7 @@ Esta configuración está pensada para desarrollo. En producción se deben utili
 La API expone el endpoint:
 
 ```http
-POST http://localhost:8080/api/notifications
+POST http://localhost:8080/notification-api/api/notifications
 ```
 
 La solicitud requiere autenticación Bearer y el encabezado `Idempotency-Key`.
@@ -244,17 +244,17 @@ La API incluye Swagger UI para explorar y probar los endpoints REST desde el nav
 
 Con la aplicación levantada mediante Docker Compose, acceder a:
 
-`http://localhost:8080/swagger-ui/index.html`
+`http://localhost:8080/notification-api/swagger-ui/index.html`
 
 La especificación OpenAPI está disponible en:
 
-`http://localhost:8080/v3/api-docs`
+`http://localhost:8080/notification-api/v3/api-docs`
 
 Para probar los endpoints protegidos, es necesario obtener previamente un token JWT de Keycloak, siguiendo los pasos de la sección **7. Configuración de Keycloak**.
 
 En Swagger UI:
 
-1. Abrir el endpoint que se desea probar `POST /api/notifications`.
+1. Abrir el endpoint que se desea probar `POST /notification-api/api/notifications`.
 2. Seleccionar **Try it out**.
 3. Introducir el cuerpo JSON de la solicitud con los datos de la notificación.
 4. Enviar la solicitud incluyendo el encabezado `Idempotency-Key`.
@@ -280,7 +280,7 @@ La API devuelve `201 Created` cuando la notificación se registra correctamente.
 ### Ejemplo: canal LOG
 
 ```http
-POST /api/notifications
+POST /notification-api/api/notifications
 Authorization: Bearer <access_token>
 Content-Type: application/json
 Idempotency-Key: prueba-log-001
@@ -302,7 +302,7 @@ Idempotency-Key: prueba-log-001
 ### Ejemplo: canal SERVICE
 
 ```http
-POST /api/notifications
+POST /notification-api/api/notifications
 Authorization: Bearer <access_token>
 Content-Type: application/json
 Idempotency-Key: prueba-service-001
@@ -395,25 +395,25 @@ Los endpoints de Actuator habilitados son:
 Ejemplos:
 
 ```text
-GET http://localhost:8080/actuator/health
-GET http://localhost:8081/actuator/health
-GET http://localhost:8081/actuator/metrics
+GET http://localhost:8080/notification-api/actuator/health
+GET http://localhost:8081/notification-worker/actuator/health
+GET http://localhost:8081/notification-worker/actuator/metrics
 ```
 
 Los logs permiten seguir el procesamiento y diagnosticar fallos. El worker también expone métricas relacionadas con el procesamiento, los reintentos, los fallos, los rechazos y la recuperación, cuando están registradas por la aplicación.
 
 ```metrics
-- /actuator/metrics/sagant.notifications.retry.scheduled
-- /actuator/metrics/sagant.notifications.failed
-- /actuator/metrics/sagant.notifications.rejected
-- /actuator/metrics/sagant.notifications.recovered
+- /actuator/metrics/notifications.retry.scheduled
+- /actuator/metrics/notifications.failed
+- /actuator/metrics/notifications.rejected
+- /actuator/metrics/notifications.recovered
 ```
 
 Para consultar los logs:
 
 ```powershell
-docker compose logs -f api
-docker compose logs -f worker
+docker compose logs -f notification-api
+docker compose logs -f notification-worker
 docker compose logs -f service-mock
 ```
 
