@@ -53,3 +53,4 @@ notifications:
     interval: PT2S
     recovery-interval: PT1M
     scheduler-enabled: true
+    batch-size: ${NOTIFICATIONS_BATCH_SIZE:4}

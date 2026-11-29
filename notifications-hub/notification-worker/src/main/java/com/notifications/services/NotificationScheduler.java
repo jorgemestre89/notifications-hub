@@ -1,5 +1,6 @@
 package com.notifications.services;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,15 +26,18 @@ public class NotificationScheduler {
     * los 4 workers que configuramos en el ThreadPoolTaskExecutor
     * por lo cual va a procesar 4 notificaciones en paralelo por
     * cada lote de notificaiones que levante el scheduler*/
-    private static final int BATCH_SIZE = 4;
+    //private static final int BATCH_SIZE = 4;
 
     private final NotificationProcessingService notificationProcessingService;
     private final NotificationRecoveryService notificationRecoveryService;
+    private final Integer batchSize;
 
     public NotificationScheduler(NotificationProcessingService notificationProcessingService,
-                                 NotificationRecoveryService notificationRecoveryService) {
+                                 NotificationRecoveryService notificationRecoveryService,
+                                 @Value("${notifications.processing.batch-size}") Integer batchSize) {
         this.notificationProcessingService = notificationProcessingService;
         this.notificationRecoveryService = notificationRecoveryService;
+        this.batchSize = batchSize;
     }
 
     /**
@@ -42,7 +46,7 @@ public class NotificationScheduler {
     @Scheduled(fixedDelayString = "${notifications.processing.interval:PT2S}")
     public void processPendingNotifications() {
         log.debug("Ejecución programada de procesamiento de notificaciones");
-        notificationProcessingService.processPendingNotifications(BATCH_SIZE);
+        notificationProcessingService.processPendingNotifications(batchSize);
     }
 
     /**
@@ -53,7 +57,7 @@ public class NotificationScheduler {
     public void recoverAbandonedNotifications() {
         log.debug("Ejecución programada de recuperación de notificaciones abandonadas");
 
-        int recovered = notificationRecoveryService.recoverAbandonedNotifications(BATCH_SIZE);
+        int recovered = notificationRecoveryService.recoverAbandonedNotifications(batchSize);
 
         if (recovered > 0) {
             log.warn(
