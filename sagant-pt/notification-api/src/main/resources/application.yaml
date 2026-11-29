@@ -1,0 +1,46 @@
+
+spring:
+  application:
+    name: notification-api
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/notification_db}
+    username: ${SPRING_DATASOURCE_USERNAME:user_notification}
+    password: ${SPRING_DATASOURCE_PASSWORD:notification_pwd}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /notification-api
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+info:
+  app:
+    name: Notification API
+    version: 1.0.0
+
+notification:
+  security:
+    issuer-uri: ${NOTIFICATION_SECURITY_ISSUER_URI:http://localhost:8180/realms/Notification}
+    jwk-set-uri: ${NOTIFICATION_SECURITY_JWK_SET_URI:http://localhost:8180/realms/Notification/protocol/openid-connect/certs}

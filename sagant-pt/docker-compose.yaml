@@ -2,9 +2,9 @@
 services:
   postgres:
     image: postgres:17
-    container_name: sagant-postgres
+    container_name: notification-postgres
     environment:
-      POSTGRES_DB: sagant
+      POSTGRES_DB: notification_db
       POSTGRES_USER: ${USER_POSTGRE_API_DB:?Defini USER_POSTGRE_API_DB en .env}
       POSTGRES_PASSWORD: ${PWD_POSTGRE_API_DB:?Defini PWD_POSTGRE_API_DB en .env}
     ports:
@@ -12,14 +12,14 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sagant -d sagant"]
+      test: ["CMD-SHELL", "pg_isready -U ${USER_POSTGRE_API_DB} -d notification_db"]
       interval: 5s
       timeout: 3s
       retries: 10
 
   pgadmin:
     image: dpage/pgadmin4
-    container_name: sagant-pgadmin
+    container_name: notification-pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${EMAIL_PG_ADMIN:?Defini EMAIL_PG_ADMIN en .env}
       PGADMIN_DEFAULT_PASSWORD: ${PWD_PG_ADMIN:?Defini PWD_PG_ADMIN en .env}
@@ -31,37 +31,37 @@ services:
       postgres:
         condition: service_healthy
 
-  api:
+  notification-api:
     build:
       context: .
-      dockerfile: Dockerfile.api
-    container_name: sagant-api
+      dockerfile: Dockerfile.notification-api
+    container_name: notification-api
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sagant
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
       SPRING_DATASOURCE_USERNAME: ${USER_POSTGRE_API_DB:?Defini USER_POSTGRE_API_DB en .env}
       SPRING_DATASOURCE_PASSWORD: ${PWD_POSTGRE_API_DB:?Defini PWD_POSTGRE_API_DB en .env}
       SERVER_PORT: 8080
-      SAGANT_SECURITY_ISSUER_URI: http://localhost:8180/realms/Sagant
-      SAGANT_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/Sagant/protocol/openid-connect/certs
+      NOTIFICATION_SECURITY_ISSUER_URI: http://localhost:8180/realms/Notification
+      NOTIFICATION_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/Notification/protocol/openid-connect/certs
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/notification-api/actuator/health || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
       start_period: 30s
 
-  worker:
+  notification-worker:
     build:
       context: .
-      dockerfile: Dockerfile.worker
-    container_name: sagant-worker
+      dockerfile: Dockerfile.notification-worker
+    container_name: notification-worker
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sagant
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
       SPRING_DATASOURCE_USERNAME: ${USER_POSTGRE_API_DB:?Defini USER_POSTGRE_API_DB en .env}
       SPRING_DATASOURCE_PASSWORD: ${PWD_POSTGRE_API_DB:?Defini PWD_POSTGRE_API_DB en .env}
       SERVER_PORT: 8081
@@ -71,7 +71,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      api:
+      notification-api:
         condition: service_healthy
       service-mock:
         condition: service_started
@@ -89,7 +89,7 @@ services:
 
   keycloak-db:
     image: postgres:17
-    container_name: sagant-keycloak-db
+    container_name: notification-keycloak-db
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -107,7 +107,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
-    container_name: sagant-keycloak
+    container_name: notification-keycloak
     command: ["start-dev", "--http-port=8080"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Defini KEYCLOAK_ADMIN_USERNAME en .env}
