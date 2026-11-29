@@ -373,7 +373,7 @@ El worker procesa notificaciones de forma asíncrona mediante un scheduler y un 
 Configuración predeterminada:
 
 | Parámetro | Valor |Es configurable a través de propertie
-|---|---|
+|---|---|---|
 | Intervalo de procesamiento | 2 segundos |SI
 | Tamaño del lote | 4 notificaciones |NO
 | Máximo de intentos | 3 |SI
